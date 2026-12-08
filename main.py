@@ -17,7 +17,7 @@ from sources import gitv, tvmao, mytvsuper, hdrip, ysp, cztv
 from sources import base, normalize
 import merge as merger
 
-MODS = {"ysp": ysp, "gitv": gitv, "mytvsuper": mytvsuper}
+MODS = {"gitv": gitv, "mytvsuper": mytvsuper}
 SOURCES = list(MODS.keys())     # 要跑的源 = MODS 的 keys, 永远同步
 
 
