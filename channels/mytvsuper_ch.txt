@@ -1,0 +1,48 @@
+# mytvsuper 频道映射 (自动初稿)
+# 第二列 network_code 可直接用于取节目单, 不用改
+# 第一列 tvg-id 与第三列显示名请手动规范化
+# 格式: tvg-id|network_code|显示名
+
+黄金翡翠台|TVG|黄金翡翠台
+翡翠台|J|翡翠台
+TVBPlus|B|TVB Plus
+无线新闻台|C|无线新闻台
+明珠台|P|明珠台
+千禧经典台|CTVC|千禧经典台
+亚洲剧台|CTVS|亚洲剧台
+华语剧台|CDR3|华语剧台
+黄金华剧台|TVO|黄金华剧台
+娱乐新闻台|CTVE|娱乐新闻台
+ZooMoo|ZOO|ZooMoo
+Nickelodeon|CNIKO|Nickelodeon
+NickJr|CNIJR|Nick Jr
+粤语片台|CCLM|粤语片台
+美亚电影台|CMAM|美亚电影台
+Thrill|CTHR|Thrill
+天映经典|CCCM|天映经典
+中国电影频道|CMC|中国电影频道
+ROCKAction|CRTX|ROCK Action
+PopC|POPC|PopC
+ActionHollywoodMovies|ACTM|Action Hollywood Movies
+KIX|CKIX|KIX
+TRACESportStars|TRSP|TRACE Sport Stars
+LoveNatureHD|LNH|Love Nature HD
+LoveNature4K|LN4|Love Nature 4K
+PetClubTV|PETC|Pet Club TV
+WildStuff|PULS|Wild Stuff
+ROCK综艺娱乐|CRTE|ROCK综艺娱乐
+ROCKXStream|RKEX|ROCK X Stream
+tvN|CJTV|tvN
+无线亚洲台|CTS1|无线亚洲台
+FashionTV|FSTV|Fashion TV
+that's70s|NOW7|that's 70s
+that's80s|NOW8|that's 80s
+that'sRock|NOWR|that's Rock
+that's90s00s|NOW9|that's 90s00s
+TRACEUrban|TRUR|TRACE Urban
+无线新闻台|CTSN|无线新闻台
+亚洲新闻台|CCNA|亚洲新闻台
+AlJazeeraNews|CJAZ|Al Jazeera News
+France24|CF24|France 24
+NHKWorld|CNHK|NHK World-Japan
+ArirangTV|CARI|Arirang TV
