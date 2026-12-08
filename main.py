@@ -14,7 +14,7 @@ import argparse
 import gzip
 import datetime as dt
 
-from sources import base, normalize
+from sources import base, normalize, SOURCES
 from sources import gitv, tvmao, mytvsuper, hdrip, ysp, cztv
 import merge as merger
 
