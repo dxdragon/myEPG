@@ -16,26 +16,42 @@ HEADERS = {"User-Agent": UA}
 
 
 def fetch(days):
-    out = {}
-    chs = base.load_channels(CH_FILE)
-    if not chs:
-        print("[hdrip] hdrip_ch.txt 为空, 跳过")
-        return out
-    base.http_get_json("https://hd.rip/api/config.php", headers=HEADERS)
-    for tvgid, cid, _disp in chs:
-        j = base.http_get_json(f"https://hd.rip/api/epg.php?id={cid}",
-                               headers=HEADERS)
-        if not j or not j.get("ok"):
-            print(f"[hdrip] {tvgid}(cid={cid}) 拉取失败: "
-                  f"{(j or {}).get('err', '无响应')}")
-            continue
-        day_map = {d: [] for d in days}
-        for day in j.get("days") or []:
-            d = str(day.get("date") or "").replace("-", "")
-            if d in day_map:
-                day_map[d] = _parse(day.get("items") or [], d)
+    out, failed, fail_streak = {}, [], 0
+    # 预热 config.php (与 JS 行为一致); 失败不阻断
+    base.safe_call(base.http_get_json, "https://hd.rip/api/config.php",
+                   headers=HEADERS, src="hdrip", tag="config")
+    for tvgid, cid, _disp in base.load_channels(CH_FILE):
+        day_map = base.safe_call(_fetch_ch, cid, days,
+                                 default={d: [] for d in days},
+                                 src="hdrip", tag=tvgid)
         out[tvgid] = day_map
+        if any(day_map.values()):
+            fail_streak = 0
+        else:
+            failed.append(tvgid)
+            fail_streak += 1
+            if fail_streak >= base.MAX_FAIL_STREAK:
+                print(f"[hdrip] 连续 {fail_streak} 个频道无数据, "
+                      f"判定接口不可用, 提前结束")
+                break
+    if failed:
+        print(f"[hdrip] 无数据频道 {len(failed)} 个: "
+              f"{', '.join(failed[:20])}{'...' if len(failed) > 20 else ''}")
     return out
+
+
+def _fetch_ch(cid, days):
+    j = base.http_get_json(f"https://hd.rip/api/epg.php?id={cid}",
+                           headers=HEADERS)
+    day_map = {d: [] for d in days}
+    if not j or not j.get("ok"):
+        print(f"  [hdrip] {cid} 拉取失败: {(j or {}).get('err', '无响应')}")
+        return day_map
+    for day in j.get("days") or []:
+        d = str(day.get("date") or "").replace("-", "")
+        if d in day_map:
+            day_map[d] = _parse(day.get("items") or [], d)
+    return day_map
 
 
 def _parse(items, date):

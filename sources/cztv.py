@@ -15,14 +15,33 @@ URL = "https://p.cztv.com/api/paas/program/{cid}/{d}"
 
 
 def fetch(days):
-    out = {}
+    out, failed, fail_streak = {}, [], 0
     for tvgid, cid, _disp in base.load_channels(CH_FILE):
-        day_map = {}
+        day_map, any_ok = {}, False
         for d in days:
-            j = base.http_get_json(URL.format(cid=cid, d=d))
-            day_map[d] = _parse(j, d)
+            progs = base.safe_call(_fetch_day, cid, d,
+                                   default=[], src="cztv", tag=f"{tvgid}/{d}")
+            day_map[d] = progs
+            any_ok = any_ok or bool(progs)
+        if any_ok:
+            fail_streak = 0
+        else:
+            failed.append(tvgid)
+            fail_streak += 1
+            if fail_streak >= base.MAX_FAIL_STREAK:
+                print(f"[cztv] 连续 {fail_streak} 个频道无数据, "
+                      f"判定接口不可用, 提前结束")
+                break
         out[tvgid] = day_map
+    if failed:
+        print(f"[cztv] 无数据频道 {len(failed)} 个: "
+              f"{', '.join(failed[:20])}{'...' if len(failed) > 20 else ''}")
     return out
+
+
+def _fetch_day(cid, d):
+    j = base.http_get_json(URL.format(cid=cid, d=d))
+    return _parse(j, d)
 
 
 def _parse(j, date):

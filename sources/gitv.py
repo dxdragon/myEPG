@@ -23,42 +23,62 @@ HEADERS = {"User-Agent": base.UA}
 
 
 def fetch(days):
-    out = {}
+    out, failed, fail_streak = {}, [], 0
+    working = {}          # tvgid -> 生效的 (区域, 码)
     for tvgid, code_field, _disp in base.load_channels(CH_FILE):
-        # 第二列支持多候选码: 用 / 分隔, 如 G_CCTV-1-HD-265-8M/cctv1
-        cands = []
-        for c in code_field.replace("，", ",").replace(",", "/").split("/"):
-            c = c.strip()
-            if not c:
-                continue
-            if ":" in c:                 # 显式带区域前缀
-                r, chn = c.split(":", 1)
-            else:
-                r, chn = REGION, c
-            cands.append((r, chn))
+        cands = _cands(code_field)
         if not cands:
             continue
-
-        day_map = {}
-        working = None                   # 已验证有数据的 (区域, 码)
+        day_map, any_ok = {}, False
         for d in days:
-            progs = []
-            # 成功过的码排最前, 其余按原顺序
-            order = ([working] if working else []) + \
-                    [c for c in cands if c != working]
-            for r, chn in order:
-                j = _get(r, chn, d)
-                p = _parse(j, d)
-                if p:                    # 有数据 -> 定案, 不再试下一个
-                    if working != (r, chn):
-                        print(f"    [gitv] {tvgid} 命中码: {chn}")
-                    working = (r, chn)
-                    progs = p
-                    break
-                # A000004 / 空 data / 网络失败 -> 换下一个候选
+            progs = base.safe_call(_fetch_day, cands, d, working, tvgid,
+                                   default=[], src="gitv",
+                                   tag=f"{tvgid}/{d}")
             day_map[d] = progs
+            any_ok = any_ok or bool(progs)
+        if any_ok:
+            fail_streak = 0
+        else:
+            failed.append(tvgid)
+            fail_streak += 1
+            if fail_streak >= base.MAX_FAIL_STREAK:
+                print(f"[gitv] 连续 {fail_streak} 个频道无数据, "
+                      f"判定接口不可用, 提前结束")
+                break
         out[tvgid] = day_map
+    if failed:
+        print(f"[gitv] 无数据频道 {len(failed)} 个: "
+              f"{', '.join(failed[:20])}{'...' if len(failed) > 20 else ''}")
     return out
+
+
+def _cands(code_field):
+    """第二列多候选码: / 或 , 分隔; 可带 '区域:' 前缀"""
+    cands = []
+    for c in code_field.replace("，", ",").replace(",", "/").split("/"):
+        c = c.strip()
+        if not c:
+            continue
+        if ":" in c:
+            r, chn = c.split(":", 1)
+        else:
+            r, chn = REGION, c
+        cands.append((r, chn))
+    return cands
+
+
+def _fetch_day(cands, d, working, tvgid):
+    order = ([working[tvgid]] if working.get(tvgid) else []) + \
+            [c for c in cands if c != working.get(tvgid)]
+    for r, chn in order:
+        j = _get(r, chn, d)
+        p = _parse(j, d)
+        if p:                       # 有数据 -> 定案, 不再试下一个候选
+            if working.get(tvgid) != (r, chn):
+                print(f"  [gitv] {tvgid} 命中码: {chn}")
+                working[tvgid] = (r, chn)
+            return p
+    return []                       # A000004/空 data/网络失败 -> 空收场
 
 def _get(region, chn, date):
     url = URL.format(region=region,

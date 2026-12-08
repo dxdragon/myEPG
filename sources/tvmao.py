@@ -24,32 +24,55 @@ URL = ("https://lighttv.tvmao.com/qa/qachannelschedule"
 
 
 def fetch(days):
-    out = {}
-    working = {}                      # tvgid -> 生效码 (多候选缓存)
+    out, failed, fail_streak = {}, [], 0
+    working = {}          # tvgid -> 生效码 (多候选缓存)
     today = dt.date.today()
+    this_sunday = today + dt.timedelta(days=7 - today.isoweekday())
     for tvgid, code, _disp in base.load_channels(CH_FILE):
-        day_map = {}
+        day_map, any_ok = {}, False
+        fetchable = False
         for d in days:
             date = dt.datetime.strptime(d, "%Y%m%d").date()
-            # 本周日 = today + (7 - 今天是周几); 超过它就是下周, 接口不可达
-            this_sunday = today + dt.timedelta(days=7 - today.isoweekday())
             if date > this_sunday:
-                day_map[d] = []          # 下周的日期, 接口取不到
+                day_map[d] = []   # 下周的日期, 接口取不到, 不算失败
                 continue
-            progs = []
-            cands = code.split("/")
-            order = ([working[tvgid]] if working.get(tvgid) else []) + cands
-            for c in dict.fromkeys(order):
-                time.sleep(1)
-                j = _get_json(c, date.isoweekday())
-                p = _parse(j, d)
-                if p:
-                    working[tvgid] = c
-                    progs = p
-                    break
+            fetchable = True
+            progs = base.safe_call(_fetch_day, code, d, working, tvgid,
+                                   default=[], src="tvmao",
+                                   tag=f"{tvgid}/{d}")
             day_map[d] = progs
+            any_ok = any_ok or bool(progs)
+        if not fetchable:          # 全部日期都超出本周, 直接收下不判失败
+            out[tvgid] = day_map
+            continue
+        if any_ok:
+            fail_streak = 0
+        else:
+            failed.append(tvgid)
+            fail_streak += 1
+            if fail_streak >= base.MAX_FAIL_STREAK:
+                print(f"[tvmao] 连续 {fail_streak} 个频道无数据, "
+                      f"判定接口不可用, 提前结束")
+                break
         out[tvgid] = day_map
+    if failed:
+        print(f"[tvmao] 无数据频道 {len(failed)} 个: "
+              f"{', '.join(failed[:20])}{'...' if len(failed) > 20 else ''}")
     return out
+
+
+def _fetch_day(code, d, working, tvgid):
+    progs = []
+    cands = code.split("/")
+    order = ([working[tvgid]] if working.get(tvgid) else []) + cands
+    for c in dict.fromkeys(order):
+        time.sleep(1)
+        j = _get_json(c, dt.datetime.strptime(d, "%Y%m%d").isoweekday())
+        p = _parse(j, d)
+        if p:                       # 有数据 -> 定案, 不再试下一个候选
+            working[tvgid] = c
+            return p
+    return []                       # 全部候选无数据/失败
 
 
 def _get_json(code, week):
